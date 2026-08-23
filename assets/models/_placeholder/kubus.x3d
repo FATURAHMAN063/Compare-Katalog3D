@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<X3D profile="Interchange" version="3.3"
+     xmlns:xsd="http://www.w3.org/2001/XMLSchema-instance"
+     xsd:noNamespaceSchemaLocation="http://www.web3d.org/specifications/x3d-3.3.xsd">
+  <!--
+    Model placeholder untuk verifikasi jalur render X3DOM.
+    BUKAN model produk sungguhan - hanya kubus dengan warna kecoklatan
+    (mendekati tema kerajinan kayu) untuk memastikan pipeline
+    data.js -> <inline url> -> X3DOM benar-benar bekerja di browser.
+  -->
+  <Scene>
+    <Background skyColor="0.94 0.94 0.94"/>
+    <NavigationInfo type='"EXAMINE" "ANY"' headlight="true"/>
+    <Transform>
+      <Shape>
+        <Appearance>
+          <Material diffuseColor="0.55 0.35 0.17" specularColor="0.4 0.4 0.4" shininess="0.2"/>
+        </Appearance>
+        <Box size="1.2 1.2 1.2"/>
+      </Shape>
+    </Transform>
+  </Scene>
+</X3D>
