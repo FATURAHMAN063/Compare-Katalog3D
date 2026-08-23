@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Katalog 3D UMKM Interaktif</title>
+    
+    <!-- 1. Panggil X3DOM (CSS & JS) -->
+    <link rel="stylesheet" type="text/css" href="http://www.x3dom.org/x3dom/release/x3dom.css">
+    <script type="text/javascript" src="http://www.x3dom.org/x3dom/release/x3dom.js"></script>
+    
+    <!-- 2. Panggil Vue 3 via CDN -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+    <!-- Hubungkan ke File Data Eksternal -->
+    <script src="data.js"></script>
+
+    <style>
+        :root { --primary: #2c3e50; --accent: #3498db; --success: #25D366; --danger: #ee4d2d; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: #f8f9fa; color: #333; }
+        
+        /* Navigasi Atas */
+        nav { background: var(--primary); padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; color: white; }
+        nav .logo { font-size: 20px; font-weight: bold; }
+        nav .menu { display: flex; gap: 20px; }
+        nav .menu span { cursor: pointer; padding: 5px 10px; transition: color 0.2s; }
+        nav .menu span:hover, nav .menu span.aktif { color: var(--accent); border-bottom: 2px solid var(--accent); }
+        
+        /* Layout Umum */
+        .container { max-width: 1200px; margin: 30px auto; padding: 0 20px; }
+        .hero { text-align: center; padding: 60px 20px; background: white; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 40px; }
+        .hero h2 { color: var(--primary); font-size: 36px; margin: 0 0 10px 0; }
+        .hero p { color: #7f8c8d; font-size: 18px; margin: 0; }
+
+        /* Grid Produk & Kartu */
+        .grid-kategori { display: flex; gap: 10px; margin-bottom: 25px; justify-content: center; }
+        .btn-kategori { padding: 8px 16px; border: 1px solid #ccc; background: white; border-radius: 20px; cursor: pointer; }
+        .btn-kategori.aktif { background: var(--accent); color: white; border-color: var(--accent); }
+        
+        .grid-produk { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 25px; }
+        .kartu-katalog { background: white; border-radius: 8px; border: 1px solid #e0e0e0; padding: 20px; cursor: pointer; transition: all 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+        .kartu-katalog:hover { transform: translateY(-3px); box-shadow: 0 6px 12px rgba(0,0,0,0.08); border-color: var(--accent); }
+        .kartu-katalog h3 { margin: 10px 0 5px 0; color: var(--primary); }
+        .badge-flagship { background: #f39c12; color: white; padding: 3px 8px; font-size: 11px; border-radius: 4px; font-weight: bold; width: fit-content; }
+
+        /* Tampilan Detail Halaman 3D */
+        .layout-detail { display: flex; gap: 30px; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .detail-info { width: 45%; display: flex; flex-direction: column; }
+        .detail-visual { width: 55%; }
+        .container-x3d { background: #fafafa; border: 1px solid #eee; border-radius: 6px; overflow: hidden; }
+        x3d { width: 100%; height: 450px; border: none; }
+        
+        /* Video & Testimoni */
+        .video-container { position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; border-radius: 8px; margin-top: 30px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .video-container iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; }
+        .testi-section { margin-top: 25px; background: #fcfcfc; padding: 15px; border-radius: 6px; border: 1px solid #eee; }
+        .testi-card { padding: 10px 0; border-bottom: 1px dashed #eee; font-size: 14px; }
+        .testi-card:last-child { border-bottom: none; }
+
+        /* Tombol Transaksi */
+        .grup-tombol { display: flex; gap: 15px; margin-top: auto; padding-top: 20px; }
+        .btn-aksi { flex: 1; text-align: center; padding: 12px; text-decoration: none; border-radius: 6px; font-weight: bold; }
+        .btn-wa { background: var(--success); color: white; }
+        .btn-beli { background: var(--danger); color: white; }
+        
+        @media (max-width: 768px) { .layout-detail { flex-direction: column; } .detail-info, .detail-visual { width: 100%; } }
+
+        /* Komponen Harga Diskon */
+        .box-harga { margin: 15px 0; font-size: 18px; }
+        .harga-asli { text-decoration: line-through; color: #95a5a6; margin-right: 10px; font-size: 16px; }
+        .harga-diskon { color: #e74c3c; font-weight: bold; font-size: 22px; }
+
+        /* Sakelar Komparasi Visual */
+        .toggle-visual { 
+            display: flex; 
+            background: #eee; 
+            padding: 4px; 
+            border-radius: 8px; 
+            margin-bottom: 20px; 
+        }
+        .btn-toggle { 
+            flex: 1; 
+            border: none; 
+            background: none; 
+            padding: 10px; 
+            font-weight: bold; 
+            cursor: pointer; 
+            border-radius: 6px; 
+            transition: all 0.2s; 
+        }
+        .btn-toggle.aktif { 
+            background: white; 
+            color: var(--accent); 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1); 
+        }
+
+        /* Komponen Galeri Foto 2D */
+        .galeri-2d { 
+            display: flex; 
+            flex-direction: column; 
+            gap: 15px; 
+            height: 450px; 
+            overflow-y: auto; 
+        }
+        .foto-produk { 
+            width: 100%; 
+            border-radius: 6px; 
+            object-fit: cover; 
+            border: 1px solid #ddd; 
+        }
+
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <!-- NAVIGASI ATAS -->
+        <nav>
+            <div class="logo">{{ toko.profil.nama }}</div>
+            <div class="menu">
+                <span :class="{ aktif: halamanAktif === 'home' }" @click="pindahHalaman('home')">Beranda</span>
+                <span :class="{ aktif: halamanAktif === 'katalog' || halamanAktif === 'detail' }" @click="pindahHalaman('katalog')">Katalog Produk</span>
+            </div>
+        </nav>
+
+        <div class="container">
+            <!-- 1. HALAMAN MUKA / LANDING PAGE -->
+            <div v-if="halamanAktif === 'home'">
+                <div class="hero">
+                    <h2>{{ toko.profil.nama }}</h2>
+                    <p>{{ toko.profil.tagline }}</p>
+                    <p style="font-size: 15px; max-width: 700px; margin: 20px auto 0 auto; line-height: 1.6;">{{ toko.profil.deskripsi }}</p>
+                </div>
+
+                <!-- Produk Unggulan (Flagship) -->
+                <h3 style="color: var(--primary); border-bottom: 2px solid #eee; padding-bottom: 10px;">⭐ Produk Unggulan Kami</h3>
+                <div class="grid-produk" style="margin-bottom: 5px;">
+                    <div v-for="prod in produkFlagship" :key="prod.id" class="kartu-katalog" @click="bukaDetail(prod)">
+                        <div class="badge-flagship">PRODUK UTAMA</div>
+                        <h3>{{ prod.nama }}</h3>
+                        <p>{{ prod.deskripsiSingkat }}</p>
+                        <p style="color: var(--accent); font-weight: bold; margin-top: 10px; font-size: 14px;">Lihat Visual 3D &rarr;</p>
+                    </div>
+                </div>
+
+                <!-- Video Profil Toko -->
+                <h3 style="color: var(--primary); border-bottom: 2px solid #eee; padding-bottom: 10px; margin-top: 40px;">🎬 Mengenal Workshop Kami</h3>
+                <div class="video-container">
+                    <iframe :src="toko.profil.videoUrl" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                </div>
+            </div>
+
+            <!-- 2. HALAMAN KATALOG (DENGAN FILTER KATEGORI) -->
+            <div v-if="halamanAktif === 'katalog'">
+                <h2 style="color: var(--primary); text-align: center; margin-bottom: 20px;">Katalog Koleksi Produk</h2>
+                
+                <!-- Filter Kategori -->
+                <div class="grid-kategori">
+                    <button v-for="kat in toko.kategori" 
+                            :key="kat" 
+                            class="btn-kategori" 
+                            :class="{ aktif: kategoriTerpilih === kat }"
+                            @click="kategoriTerpilih = kat">
+                        {{ kat }}
+                    </button>
+                </div>
+
+                <!-- Grid Tampilan Produk -->
+                <div class="grid-produk">
+                    <div v-for="prod in produkTerfilter" :key="prod.id" class="kartu-katalog" @click="bukaDetail(prod)">
+                        <div v-if="prod.isFlagship" class="badge-flagship">PRODUK UTAMA</div>
+                        <h3>{{ prod.nama }}</h3>
+                        <p>{{ prod.deskripsiSingkat }}</p>
+                        <p style="color: var(--accent); font-weight: bold; margin-top: 10px; font-size: 14px;">Lihat Visual 3D &rarr;</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. HALAMAN DETAIL PRODUK INTERAKTIF 3D -->
+            <div v-if="halamanAktif === 'detail'">
+                <button @click="halamanAktif = 'katalog'" style="margin-bottom: 20px; padding: 8px 15px; border: 1px solid #ccc; background: white; border-radius: 4px; cursor: pointer; font-weight: bold;">
+                    &larr; Kembali ke Katalog
+                </button>
+
+                <div class="layout-detail">
+                    <!-- SISI KIRI: Informasi & Tombol -->
+                    <div class="detail-info">
+                        <h2 style="margin-top: 0; color: var(--primary);">{{ produkAktif.nama }}</h2>
+                        <!-- Tampilan Harga Diskon -->
+                        <div class="box-harga">
+                            <span class="harga-asli">Rp {{ produkAktif.hargaNormal?.toLocaleString('id-ID') }}</span>
+                            <span class="harga-diskon">Rp {{ produkAktif.hargaDiskon?.toLocaleString('id-ID') }}</span>
+                        </div>
+
+                        <span style="background: #e8f4fd; color: var(--accent); padding: 4px 10px; font-size: 12px; font-weight: bold; border-radius: 4px; width: fit-content; margin-bottom: 15px;">
+                            Kategori: {{ produkAktif.kategori }}
+                        </span>
+                        <p class="deskripsi-detail">{{ produkAktif.deskripsiLengkap }}</p>
+
+                        <!-- Testimoni / Ulasan Produk -->
+                        <div class="testi-section" v-if="produkAktif.testi && produkAktif.testi.length > 0">
+                            <strong style="color: var(--primary);">💬 Ulasan Pembeli:</strong>
+                            <div v-for="(t, idx) in produkAktif.testi" :key="idx" class="testi-card">
+                                <p style="margin: 0; font-style: italic; color: #555;">"{{ t.komentar }}"</p>
+                                <span style="font-size: 12px; color: #95a5a6; font-weight: bold;">— {{ t.nama }}</span>
+                            </div>
+                        </div>
+
+                        <!-- Grup Tombol Aksi Transaksi -->
+                        <div class="grup-tombol">
+                            <a :href="buatLinkWhatsApp(produkAktif)" target="_blank" class="btn-aksi btn-wa">
+                                💬 PESANAN KHUSUS
+                            </a>
+                            <a :href="produkAktif.linkMarketplace" target="_blank" class="btn-aksi btn-beli">
+                                🛒 BELI SEKARANG
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- SISI KANAN: Visualisasi Objek (Bisa 3D atau 2D) -->
+                    <div class="detail-visual">
+                        <!-- SAKELAR KOMPARASI VISUAL -->
+                        <div class="toggle-visual">
+                            <button class="btn-toggle" :class="{ aktif: modeVisual === '3d' }" @click="gantiModeVisual('3d')">🌐 Tampilan 3D Interaktif</button>
+                            <button class="btn-toggle" :class="{ aktif: modeVisual === '2d' }" @click="gantiModeVisual('2d')">🖼️ Tampilan 2D Konvensional</button>
+                        </div>
+
+                        <!-- KONTEN 3D (X3DOM) -->
+                        <div v-if="modeVisual === '3d'" class="container-x3d">
+                            <x3d id="x3dElement">
+                                <scene>
+                                    <inline v-if="render3d" :url="produkAktif.file3d"></inline>
+                                </scene>
+                            </x3d>
+                            <p class="petunjuk">💡 Klik kiri + tahan lalu geser mouse untuk memutar objek 3D</p>
+                        </div>
+
+                        <!-- KONTEN 2D (GALERI FOTO KONVENSIONAL) -->
+                        <div v-if="modeVisual === '2d'" class="galeri-2d">
+                            <img v-for="(foto, i) in produkAktif.gambar2d" :key="i" :src="foto" class="foto-produk" alt="Foto Produk">
+                            <p class="petunjuk">💡 Gambar statis konvensional (tidak dapat diputar)</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, computed, nextTick } = Vue;
+
+        createApp({
+            setup() {
+                const toko = ref(TOKO_DATA);
+                const halamanAktif = ref('home');
+                const kategoriTerpilih = ref('Semua');
+                const produkAktif = ref({});
+                const render3d = ref(true);
+                
+                // State baru untuk mengontrol komparasi tampilan 3D / 2D
+                const modeVisual = ref('3d');
+
+                const produkFlagship = computed(() => {
+                    return toko.value.produk.filter(p => p.isFlagship);
+                });
+
+                const produkTerfilter = computed(() => {
+                    if (kategoriTerpilih.value === 'Semua') {
+                        return toko.value.produk;
+                    }
+                    return toko.value.produk.filter(p => p.kategori === kategoriTerpilih.value);
+                });
+
+                const pindahHalaman = (namaHalaman) => {
+                    halamanAktif.value = namaHalaman;
+                };
+
+                // Fungsi membuka detail produk dengan mengembalikan visual ke default (3D)
+                const bukaDetail = async (produk) => {
+                    produkAktif.value = produk;
+                    halamanAktif.value = 'detail';
+                    modeVisual.value = '3d'; // Setiap buka produk baru, default ke 3D
+                    render3d.value = false;
+                    
+                    await nextTick();
+                    render3d.value = true;
+                    
+                    setTimeout(() => {
+                        if (typeof x3dom !== 'undefined') {
+                            x3dom.reload();
+                        }
+                    }, 50);
+                };
+
+                // Fungsi sakelar mengubah mode visualisasi saat tombol diklik
+                const gantiModeVisual = async (mode) => {
+                    modeVisual.value = mode;
+                    if (mode === '3d') {
+                        render3d.value = false;
+                        await nextTick();
+                        render3d.value = true;
+                        setTimeout(() => {
+                            if (typeof x3dom !== 'undefined') {
+                                x3dom.reload();
+                            }
+                        }, 50);
+                    }
+                };
+
+                const buatLinkWhatsApp = (produk) => {
+                    const teksPesan = `Halo Admin, saya tertarik untuk melakukan kustomisasi pada produk *${produk.nama}*.\n\nBerikut detail kustomisasi yang saya inginkan:\n- Warna:\n- Ukuran:\n- Catatan Khusus:`;
+                    return `https://wa.me{produk.waAdmin}?text=${encodeURIComponent(teksPesan)}`;
+                };
+
+                return {
+                    toko,
+                    halamanAktif,
+                    kategoriTerpilih,
+                    produkAktif,
+                    render3d,
+                    modeVisual,
+                    produkFlagship,
+                    produkTerfilter,
+                    pindahHalaman,
+                    bukaDetail,
+                    gantiModeVisual,
+                    buatLinkWhatsApp
+                };
+            }
+        }).mount('#app');
+    </script>
+
+</body>
+</html>

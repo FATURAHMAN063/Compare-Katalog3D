@@ -1,0 +1,12 @@
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+
+# Node (untuk fase Vite di masa depan, belum dipakai sekarang)
+node_modules/
+dist/
