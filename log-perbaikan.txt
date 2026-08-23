@@ -168,13 +168,36 @@ content) begitu prototipe di-deploy ke HTTPS.
   placeholder, pemisahan baseline Git) beserta alasan, trade-off,
   dan kapan masing-masing perlu ditinjau ulang.
 
+5.7 Verifikasi visual (dikonfirmasi pemilik proyek, 2026-08-23)
+- Dibuka lewat Live Server, navigasi ke Katalog -> detail produk
+  "Kursi Kayu Jati Minimalis". Kubus 3D coklat placeholder
+  DIKONFIRMASI tampil dan bisa diputar dengan klik-tahan-geser
+  mouse. Jalur render data.js -> <inline :url> -> X3DOM terbukti
+  bekerja end-to-end.
+- Console browser diperiksa (dari halaman Beranda). Tidak ada error
+  dari kode aplikasi (tidak ada ReferenceError TOKO_DATA, tidak ada
+  "Failed to resolve component", tidak ada 404). Baris yang muncul:
+    a) "[Violation] Permissions policy violation: unload is not
+       allowed" dari x3dom.js:7 - warning kosmetik bawaan library
+       X3DOM 1.8.3 (mendaftarkan event 'unload' yang browser modern
+       tandai deprecated). BUKAN bug kita; tidak diperbaiki karena
+       mengedit file vendor akan merusak jaminan versi terkunci
+       (lihat docs/DECISIONS.md #1). Dicatat sebagai known
+       limitation, aman diabaikan.
+    b) Berbagai log & "ERR_BLOCKED_BY_CLIENT" ke
+       googleads.g.doubleclick.net, warning "powerPreference
+       ignored" - semuanya berasal dari internal iframe YouTube
+       (videoUrl dummy "dQw4w9WgXcQ" di data.js), bukan dari kode
+       aplikasi. Akan hilang begitu videoUrl diganti video profil
+       UMKM asli.
+
 ===============================================================
-STATUS: First Implementation Plan (Fase 1) SELESAI dieksekusi.
+STATUS: First Implementation Plan (Fase 1) SELESAI & TERVERIFIKASI.
 ===============================================================
-Semua 7 langkah rencana implementasi pertama sudah dikerjakan dan
-di-commit ke Git secara terpisah per kelompok perubahan. Yang masih
-butuh tindakan manual dari pemilik proyek:
-- Verifikasi visual di Live Server (lihat 5.5 di atas).
+Semua 7 langkah rencana implementasi pertama sudah dikerjakan,
+di-commit ke Git secara terpisah per kelompok perubahan, DAN
+diverifikasi visual berhasil oleh pemilik proyek (5.7). Yang masih
+perlu tindakan manual:
 - Konfirmasi ke dosen: format aset 3D asli, ketersediaan data.js
   resmi, dan pertanyaan lain yang ditandai NEEDS CONFIRMATION pada
   hasil audit arsitektur.
