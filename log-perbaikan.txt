@@ -1,0 +1,161 @@
+LOG PERBAIKAN — Katalog 3D UMKM Interaktif (index.html)
+Tanggal: 2026-08-22
+
+===============================================================
+1. MASALAH: Halaman blank / error saat dijalankan via Live Server
+===============================================================
+Penyebab:
+- File "data.js" yang dipanggil di index.html (baris 16) tidak ada
+  di dalam folder proyek. Folder hanya berisi index.html dan Info.txt.
+- Kode Vue di index.html langsung memakai variabel global TOKO_DATA
+  (const toko = ref(TOKO_DATA)) yang seharusnya didefinisikan di
+  data.js.
+- Karena file gagal dimuat (404), TOKO_DATA tidak pernah terdefinisi,
+  sehingga JavaScript melempar error:
+      ReferenceError: TOKO_DATA is not defined
+- Error ini menghentikan proses setup() Vue, sehingga
+  createApp(...).mount('#app') gagal total dan halaman tampil kosong.
+
+Perbaikan:
+- Dibuat file baru "data.js" berisi definisi TOKO_DATA dengan data
+  contoh (dummy) 4 produk UMKM kerajinan kayu, lengkap dengan:
+  profil toko, daftar kategori, dan array produk (nama, harga,
+  deskripsi, link WhatsApp admin, link marketplace, nama file 3D,
+  path gambar 2D, dan testimoni).
+- Data ini hanya CONTOH. Silakan diganti dengan data produk asli,
+  dan sesuaikan nilai "file3d" dengan nama file model 3D (.x3d)
+  yang diletakkan di folder yang sama dengan index.html.
+
+===============================================================
+2. BUG: Link tombol "PESANAN KHUSUS" (WhatsApp) rusak
+===============================================================
+Lokasi: index.html, fungsi buatLinkWhatsApp (sekitar baris 312)
+
+Sebelum:
+    return `https://wa.me{produk.waAdmin}?text=${encodeURIComponent(teksPesan)}`;
+
+Masalah:
+- Tanda "$" sebelum "{produk.waAdmin}" hilang, sehingga bagian ini
+  TIDAK dianggap sebagai template literal oleh JavaScript dan
+  menghasilkan URL literal seperti:
+      https://wa.me{produk.waAdmin}?text=...
+  bukan nomor WhatsApp yang sebenarnya.
+- Selain itu format resmi wa.me membutuhkan tanda "/" sebelum nomor:
+  https://wa.me/<nomor>, yang juga tidak ada.
+
+Sesudah:
+    return `https://wa.me/${produk.waAdmin}?text=${encodeURIComponent(teksPesan)}`;
+
+Hasil: Tombol "PESANAN KHUSUS" sekarang mengarah ke link WhatsApp
+yang valid, menggunakan nomor dari field waAdmin pada data produk.
+
+===============================================================
+3. CATATAN TAMBAHAN (belum diubah, perlu tindakan manual)
+===============================================================
+- Model 3D (.x3d) belum disertakan — sesuai Info.txt, silakan
+  tambahkan sendiri file .x3d ke folder ini dan sesuaikan nama file
+  pada field "file3d" di data.js.
+- Gambar 2D pada field "gambar2d" di data.js masih berupa path
+  contoh (folder "gambar/"), belum ada file gambar sungguhan.
+  Tambahkan foto produk dan sesuaikan path-nya.
+- File index.html tetap harus dijalankan lewat ekstensi Live Server
+  (bukan dibuka langsung sebagai file) agar model 3D X3D dapat
+  dimuat dengan benar oleh browser.
+
+===============================================================
+4. AUDIT ARSITEKTUR (2026-08-23) — lihat docs/First Promt.md
+===============================================================
+Dilakukan audit menyeluruh terhadap index.html, data.js, Info.txt,
+dan log ini, atas permintaan pemilik proyek untuk merencanakan
+pengembangan prototipe menjadi "Shared 3D Research Prototype" yang
+mendukung perbandingan multi-renderer (X3DOM vs renderer lain).
+Hasil audit: 14 bagian (arsitektur aktual, masalah, strategi
+renderer, roadmap, dll) — tidak diringkas di sini, lihat riwayat
+percakapan / dokumentasi arsitektur yang akan disusun di
+docs/ARCHITECTURE.md pada fase berikutnya.
+
+Keputusan yang disetujui untuk dieksekusi sekarang: "First
+Implementation Plan" (rencana implementasi pertama) — kecil, aman,
+tidak mengubah arsitektur atau tampilan.
+
+===============================================================
+5. FASE 1 — STABILISASI & REPRODUCIBILITY (2026-08-23)
+===============================================================
+Tujuan: membuat prototipe reproducible dan terverifikasi berjalan,
+sebagai fondasi sebelum refactor besar. Tidak ada perubahan pada
+tampilan atau perilaku yang terlihat pengguna.
+
+5.1 Git repository
+- git init pada folder proyek.
+- .gitignore ditambahkan (OS files, node_modules/dist untuk
+  antisipasi fase Vite di masa depan).
+- Commit 1 ("baseline: prototipe asli dari dosen"): index.html
+  dan Info.txt dikembalikan sementara ke kondisi ASLI (termasuk
+  bug wa.me apa adanya) lalu di-commit, agar riwayat Git punya
+  titik referensi yang persis sama dengan yang diberikan dosen.
+- Commit 2: bug wa.me diperbaiki kembali (lihat bagian 2 di atas)
+  sebagai commit terpisah, sehingga "apa yang asli dari dosen" vs
+  "apa yang diubah tim" bisa ditelusuri per-commit.
+
+5.2 Vendoring dependency (mengunci versi, menghapus ketergantungan CDN)
+Alasan: prototipe ini akan dipakai untuk BENCHMARK performa render.
+Jika versi Vue/X3DOM bisa berubah diam-diam lewat CDN tanpa versi
+terkunci, angka benchmark yang diambil di waktu berbeda tidak bisa
+dibandingkan secara adil — merusak validitas eksperimen. CDN juga
+memakai http:// untuk X3DOM, yang akan diblokir browser (mixed
+content) begitu prototipe di-deploy ke HTTPS.
+
+- Diunduh & disimpan lokal di folder vendor/:
+    vendor/vue-3.5.41.global.prod.js   (build PRODUKSI, bukan dev)
+    vendor/x3dom-1.8.3/x3dom.js
+    vendor/x3dom-1.8.3/x3dom.css
+- index.html baris ~8-13: tag <link>/<script> diubah dari URL CDN
+  (unpkg.com, x3dom.org, http://) menjadi path lokal ke vendor/.
+- Dampak: aplikasi kini bisa berjalan tanpa koneksi internet
+  (kecuali iframe video YouTube), versi dependency tidak akan
+  berubah tanpa sepengetahuan tim, dan tidak ada lagi risiko mixed
+  content saat deploy ke HTTPS.
+
+5.3 Registrasi custom element X3DOM ke Vue compiler
+- Sebelumnya <x3d>, <scene>, <inline> di template (index.html
+  ~baris 230-234) tidak dikenali Vue sebagai elemen native,
+  sehingga compiler mencoba me-resolve-nya sebagai komponen dan
+  memunculkan warning "Failed to resolve component" di console.
+- Diperbaiki dengan menambahkan:
+    app.config.compilerOptions.isCustomElement =
+      (tag) => tag === 'x3d' || tag === 'scene' || tag === 'inline';
+  sebelum app.mount('#app') (index.html, dalam <script> utama).
+- createApp({...}) yang sebelumnya langsung di-chain .mount()
+  diubah menjadi `const app = createApp({...})` agar config bisa
+  disisipkan sebelum mount.
+
+5.4 Model 3D placeholder (untuk verifikasi jalur render)
+- Dibuat assets/models/_placeholder/kubus.x3d: satu kubus X3D
+  sederhana berwarna kecoklatan (mendekati tema kerajinan kayu),
+  TANPA tekstur, hanya untuk membuktikan pipeline
+  data.js -> <inline :url> -> X3DOM benar-benar berfungsi.
+- data.js: field "file3d" pada produk id 1 (Kursi Kayu Jati,
+  flagship) diarahkan ke model placeholder ini. Produk id 2-4
+  SENGAJA belum diubah — masih menunjuk file .x3d yang belum ada,
+  sesuai cakupan minimal rencana implementasi pertama.
+- Banner komentar "DATA PLACEHOLDER - BUKAN DATA RESMI DARI DOSEN"
+  ditambahkan di baris paling atas data.js agar mahasiswa lain
+  tidak salah mengira ini data produk sungguhan.
+
+5.5 Verifikasi
+- Sintaks index.html <script> (inline) dan data.js diverifikasi
+  valid (node -c / new Function parse check).
+- Server statis lokal dijalankan (Node http server sementara di
+  scratchpad, meniru Live Server) untuk memastikan SEMUA path yang
+  direferensikan index.html mengembalikan HTTP 200 (bukan 404):
+  index.html, kedua file vendor Vue & X3DOM, data.js, dan model
+  placeholder kubus.x3d. Semua 200 OK.
+- KETERBATASAN: verifikasi ini hanya membuktikan file-file ter-load
+  dengan benar (tidak 404, sintaks valid). AI tidak memiliki akses
+  browser/rendering visual, sehingga TIDAK bisa mengonfirmasi
+  kubus 3D benar-benar tampil dan bisa diputar di layar. Langkah
+  ini WAJIB diverifikasi manual oleh pemilik proyek: buka index.html
+  lewat ekstensi Live Server, buka halaman detail produk "Kursi
+  Kayu Jati Minimalis", pastikan kubus coklat muncul di panel 3D
+  dan bisa diputar dengan klik-tahan-geser mouse, serta console
+  browser (F12) bersih dari error/warning.

@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Katalog 3D UMKM Interaktif</title>
     
-    <!-- 1. Panggil X3DOM (CSS & JS) -->
-    <link rel="stylesheet" type="text/css" href="http://www.x3dom.org/x3dom/release/x3dom.css">
-    <script type="text/javascript" src="http://www.x3dom.org/x3dom/release/x3dom.js"></script>
-    
-    <!-- 2. Panggil Vue 3 via CDN -->
-    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- 1. Panggil X3DOM (CSS & JS) - divendor lokal, versi 1.8.3 dikunci (lihat docs/DECISIONS.md) -->
+    <link rel="stylesheet" type="text/css" href="vendor/x3dom-1.8.3/x3dom.css">
+    <script type="text/javascript" src="vendor/x3dom-1.8.3/x3dom.js"></script>
+
+    <!-- 2. Panggil Vue 3 - divendor lokal, build produksi, versi 3.5.41 dikunci -->
+    <script src="vendor/vue-3.5.41.global.prod.js"></script>
 
     <!-- Hubungkan ke File Data Eksternal -->
     <script src="data.js"></script>
@@ -249,7 +249,7 @@
     <script>
         const { createApp, ref, computed, nextTick } = Vue;
 
-        createApp({
+        const app = createApp({
             setup() {
                 const toko = ref(TOKO_DATA);
                 const halamanAktif = ref('home');
@@ -309,7 +309,7 @@
 
                 const buatLinkWhatsApp = (produk) => {
                     const teksPesan = `Halo Admin, saya tertarik untuk melakukan kustomisasi pada produk *${produk.nama}*.\n\nBerikut detail kustomisasi yang saya inginkan:\n- Warna:\n- Ukuran:\n- Catatan Khusus:`;
-                    return `https://wa.me{produk.waAdmin}?text=${encodeURIComponent(teksPesan)}`;
+                    return `https://wa.me/${produk.waAdmin}?text=${encodeURIComponent(teksPesan)}`;
                 };
 
                 return {
@@ -327,7 +327,14 @@
                     buatLinkWhatsApp
                 };
             }
-        }).mount('#app');
+        });
+
+        // X3DOM mendaftarkan <x3d>, <scene>, <inline> dkk sebagai custom element.
+        // Tanpa ini Vue mencoba me-resolve tag tersebut sebagai komponen dan
+        // memunculkan warning "Failed to resolve component" di console.
+        app.config.compilerOptions.isCustomElement = (tag) => tag === 'x3d' || tag === 'scene' || tag === 'inline';
+
+        app.mount('#app');
     </script>
 
 </body>
