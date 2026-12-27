@@ -1,0 +1,805 @@
+<!doctype html>
+<html lang="id">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Uji Format 3D X3DOM - X3D vs glTF vs GLB (v1.4)</title>
+
+		<!-- Vue 3 CDN -->
+		<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+		<!-- Tailwind CSS CDN -->
+		<script src="https://cdn.tailwindcss.com"></script>
+
+		<!-- Font Awesome icons -->
+		<link
+			rel="stylesheet"
+			href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+		/>
+
+		<!-- X3DOM versi "full" (utama: www.x3dom.org; fallback otomatis ke vendor/x3dom/ v1.8.3 lokal jika error/timeout >5 dtk) -->
+		<link
+			id="x3dom-css"
+			rel="stylesheet"
+			type="text/css"
+			href="https://www.x3dom.org/release/x3dom.css"
+			onerror="
+				this.onerror = null;
+				this.href = 'vendor/x3dom/x3dom.css';
+			"
+		/>
+		<script>
+			(function () {
+				var done = false;
+				var primary = document.createElement("script");
+				function fallbackToLocal() {
+					if (done || window.x3dom) return;
+					done = true;
+					primary.onload = null;
+					primary.onerror = null;
+					if (primary.parentNode) primary.parentNode.removeChild(primary);
+					var css = document.getElementById("x3dom-css");
+					if (
+						css &&
+						css.getAttribute("href") &&
+						css.getAttribute("href").indexOf("x3dom.org") !== -1
+					) {
+						css.setAttribute("href", "vendor/x3dom/x3dom.css");
+					}
+					var localScript = document.createElement("script");
+					localScript.type = "text/javascript";
+					localScript.src = "vendor/x3dom/x3dom-full.js";
+					document.head.appendChild(localScript);
+				}
+				var timer = setTimeout(fallbackToLocal, 5000);
+				primary.type = "text/javascript";
+				primary.src = "https://www.x3dom.org/release/x3dom-full.js";
+				primary.async = true;
+				primary.onload = function () {
+					done = true;
+					clearTimeout(timer);
+				};
+				primary.onerror = function () {
+					clearTimeout(timer);
+					fallbackToLocal();
+				};
+				document.head.appendChild(primary);
+			})();
+		</script>
+
+		<!-- Google Fonts -->
+		<link
+			href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,400&display=swap"
+			rel="stylesheet"
+		/>
+
+		<script>
+			tailwind.config = {
+				theme: {
+					extend: {
+						colors: {
+							wood: {
+								50: "#fdfbf7",
+								100: "#f7f2e8",
+								200: "#ece0cb",
+								300: "#dec8a4",
+								400: "#ceab79",
+								500: "#be8f53",
+								600: "#a6723f",
+								700: "#895634",
+								800: "#71452f",
+								900: "#5e3a2a",
+								950: "#341e15",
+							},
+						},
+						fontFamily: {
+							sans: ['"Plus Jakarta Sans"', "sans-serif"],
+							serif: ['"Playfair Display"', "serif"],
+						},
+					},
+				},
+			};
+		</script>
+
+		<style>
+			body {
+				font-family: "Plus Jakarta Sans", sans-serif;
+				background-color: #fdfbf7;
+				color: #341e15;
+			}
+			::-webkit-scrollbar {
+				width: 8px;
+				height: 8px;
+			}
+			::-webkit-scrollbar-track {
+				background: #f7f2e8;
+			}
+			::-webkit-scrollbar-thumb {
+				background: #ceab79;
+				border-radius: 4px;
+			}
+			::-webkit-scrollbar-thumb:hover {
+				background: #a6723f;
+			}
+
+			/* X3DOM Container Responsive Styling */
+			x3d {
+				width: 100% !important;
+				height: 520px !important;
+				border: 2px solid #ceab79;
+				border-radius: 12px;
+				background: radial-gradient(circle, #2b2b2b 0%, #111111 100%);
+				box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.8);
+				touch-action: none;
+			}
+			@media (max-width: 640px) {
+				x3d {
+					height: 420px !important;
+				}
+			}
+		</style>
+	</head>
+	<body class="min-h-screen flex flex-col selection:bg-wood-400 selection:text-white">
+		<div id="app" class="flex-1 flex flex-col">
+			<!-- HEADER -->
+			<header
+				class="sticky top-0 z-40 bg-wood-950 text-wood-100 shadow-lg border-b border-wood-800"
+			>
+				<div class="max-w-5xl mx-auto px-4 sm:px-6 h-20 flex items-center gap-3">
+					<div
+						class="w-10 h-10 rounded-lg bg-wood-500 flex items-center justify-center text-wood-950 font-extrabold text-xl shadow-md"
+					>
+						<i class="fa-solid fa-cube"></i>
+					</div>
+					<div>
+						<span class="font-serif text-xl font-bold tracking-tight block text-wood-100"
+							>CraftWood</span
+						>
+						<span class="text-[10px] text-wood-400 uppercase tracking-widest block font-semibold"
+							>Uji Format Model 3D (X3DOM) v1.4</span
+						>
+					</div>
+				</div>
+			</header>
+
+			<main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+				<!-- PANEL PILIHAN MODEL & FORMAT -->
+				<div class="bg-white p-5 rounded-2xl border border-wood-200 shadow-md space-y-4">
+					<div>
+						<h1 class="text-xl font-serif font-bold text-wood-950">
+							Perbandingan Format X3D, glTF, dan GLB
+						</h1>
+						<p class="text-xs text-wood-700 mt-1">
+							Engine tetap X3DOM. Yang berubah hanya format file model yang dimuat.
+						</p>
+					</div>
+
+					<div class="flex flex-wrap items-end gap-4 text-xs">
+						<div v-for="f in formats" :key="'dir-' + f.id">
+							<label class="block font-semibold text-wood-900 mb-1">Folder {{ f.label }}</label>
+							<input
+								v-model="dirs[f.id]"
+								@change="initX3D"
+								type="text"
+								class="w-36 px-3 py-2 border border-wood-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-wood-500"
+							/>
+						</div>
+						<div>
+							<label class="block font-semibold text-wood-900 mb-1">Nomor model</label>
+							<input
+								v-model.number="modelNo"
+								@change="initX3D"
+								type="number"
+								min="1"
+								max="40"
+								class="w-24 px-3 py-2 border border-wood-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-wood-500"
+							/>
+						</div>
+						<div>
+							<label class="block font-semibold text-wood-900 mb-1">Format model</label>
+							<div
+								class="flex items-center gap-1 bg-wood-100 p-1 rounded-lg border border-wood-200"
+							>
+								<button
+									v-for="f in formats"
+									:key="f.id"
+									@click="switchFormat(f.id)"
+									:class="format === f.id ? 'bg-wood-800 text-white shadow' : 'text-wood-700 hover:text-wood-900'"
+									class="px-4 py-1.5 rounded-md text-xs font-bold transition flex items-center gap-1.5"
+								>
+									<i class="fa-solid fa-cube text-wood-400"></i> {{ f.label }}
+								</button>
+							</div>
+						</div>
+						<button
+							@click="initX3D"
+							class="px-4 py-2.5 bg-wood-700 hover:bg-wood-800 text-white font-bold text-xs rounded-lg transition flex items-center gap-1.5"
+						>
+							<i class="fa-solid fa-rotate-right"></i> Muat Ulang
+						</button>
+					</div>
+				</div>
+
+				<!-- 3D VISUALIZATION DISPLAY (X3DOM CLEAN RE-MOUNT) -->
+				<div class="space-y-4">
+					<div class="bg-wood-950 p-4 rounded-2xl border border-wood-800 shadow-xl space-y-3">
+						<div class="flex items-center justify-between text-wood-200 text-xs px-1">
+							<span class="font-bold flex items-center gap-1.5 text-wood-400">
+								<i class="fa-solid fa-cubes"></i> Interactive X3D Model Viewer
+							</span>
+							<span class="text-wood-400 font-mono text-right"
+								>{{ modelUrl }}<br /><span class="text-[10px] text-wood-500"
+									>{{ stateLabel }}</span
+								></span
+							>
+						</div>
+
+						<div
+							class="relative w-full overflow-hidden rounded-xl border border-wood-700 bg-black min-h-[520px] flex items-center justify-center"
+						>
+							<x3d id="x3dElement" v-if="isX3dReady">
+								<scene>
+									<inline :url="modelUrl"></inline>
+								</scene>
+							</x3d>
+							<div v-else class="text-wood-400 text-sm flex items-center gap-2">
+								<i class="fa-solid fa-spinner fa-spin"></i> Memuat Visualisasi 3D...
+							</div>
+
+							<!-- Pesan error: spanduk di atas, tidak menutupi model; bisa ditutup -->
+							<div
+								v-if="loadError"
+								class="absolute top-0 inset-x-0 z-10 bg-rose-950/95 border-b border-rose-700 px-4 py-2 text-xs flex items-start gap-3"
+							>
+								<i class="fa-solid fa-triangle-exclamation text-rose-400 mt-0.5"></i>
+								<div class="flex-1">
+									<div class="text-rose-300 font-bold">Model tidak dapat ditampilkan</div>
+									<p class="text-wood-200 leading-relaxed">{{ loadError }}</p>
+								</div>
+								<button
+									@click="loadError = ''"
+									class="text-wood-300 hover:text-white font-bold text-base leading-none"
+								>
+									&times;
+								</button>
+							</div>
+						</div>
+
+						<!-- Petunjuk Navigasi Modus 3D -->
+						<div
+							class="bg-wood-900/90 border border-wood-800 rounded-xl p-4 text-wood-200 text-xs space-y-2"
+						>
+							<div
+								class="font-bold text-wood-300 flex items-center gap-1.5 border-b border-wood-800 pb-1.5"
+							>
+								<i class="fa-solid fa-keyboard"></i> Petunjuk Navigasi Modus 3D
+							</div>
+							<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+								<div class="bg-wood-950/60 p-2 rounded border border-wood-800">
+									<span class="font-mono text-wood-400 font-bold">Tombol 'a'</span>: Tampilkan semua
+								</div>
+								<div class="bg-wood-950/60 p-2 rounded border border-wood-800">
+									<span class="font-mono text-wood-400 font-bold">Tombol 'e'</span>: Putar produk
+								</div>
+								<div class="bg-wood-950/60 p-2 rounded border border-wood-800">
+									<span class="font-mono text-wood-400 font-bold">Tombol 'r'</span>: Kembali ke awal
+								</div>
+								<div class="bg-wood-950/60 p-2 rounded border border-wood-800">
+									<span class="font-mono text-wood-400 font-bold">Tombol 'f'</span>: Dekati/Jauhi
+									(Zoom)
+								</div>
+								<div class="bg-wood-950/60 p-2 rounded border border-wood-800">
+									<span class="font-mono text-wood-400 font-bold">Tombol 'l'</span>: Lihat bagian
+									tertentu
+								</div>
+								<div
+									class="bg-wood-950/60 p-2 rounded border border-wood-800 col-span-2 sm:col-span-1"
+								>
+									Dobel klik pada suatu titik untuk memilih pusat putaran
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<!-- TOMBOL TOGGLE PANEL METRIK -->
+					<div class="flex justify-end">
+						<button
+							@click="showMetricsPanel = !showMetricsPanel"
+							class="px-4 py-2.5 bg-wood-900 hover:bg-wood-800 text-wood-200 font-semibold text-xs rounded-xl border border-wood-700 shadow-md transition flex items-center gap-2"
+						>
+							<i class="fa-solid fa-gauge-high text-amber-400"></i>
+							<span>Kinerja Visualisasi</span>
+							<i
+								:class="showMetricsPanel ? 'fa-chevron-up' : 'fa-chevron-down'"
+								class="fa-solid text-[10px] ml-1"
+							></i>
+						</button>
+					</div>
+
+					<!-- PANEL METRIK KINERJA VISUALISASI 3D -->
+					<div
+						v-if="showMetricsPanel"
+						class="bg-wood-950 border border-wood-800 rounded-2xl p-5 text-wood-100 space-y-4 shadow-xl"
+					>
+						<div class="flex items-center justify-between border-b border-wood-800 pb-3">
+							<div
+								class="flex items-center gap-2 font-bold text-sm uppercase tracking-wider text-wood-200"
+							>
+								<i class="fa-solid fa-gauge-high text-amber-400"></i> Metrik Kinerja Visualisasi 3D
+							</div>
+							<div
+								class="flex items-center gap-1.5 text-[11px] px-3 py-1 rounded-full font-semibold"
+								:class="isNavigating ? 'bg-emerald-950 text-emerald-400 border border-emerald-700 animate-pulse' : 'bg-wood-900 text-wood-400 border border-wood-800'"
+							>
+								<span
+									class="w-2 h-2 rounded-full"
+									:class="isNavigating ? 'bg-emerald-400' : 'bg-wood-500'"
+								></span>
+								{{ isNavigating ? 'Sedang Bernavigasi...' : (navSessionCount > 0 ? 'Navigasi
+								Selesai' : 'Siap (Gerakkan 3D)') }}
+							</div>
+						</div>
+
+						<div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+							<div class="bg-wood-900/90 p-3 rounded-xl border border-wood-800">
+								<span class="text-[10px] text-wood-400 block font-semibold uppercase"
+									>FPS Saat Ini</span
+								>
+								<span class="text-xl font-mono font-extrabold text-white"
+									>{{ fpsStats.current }}</span
+								>
+							</div>
+							<div class="bg-wood-900/90 p-3 rounded-xl border border-wood-800">
+								<span class="text-[10px] text-amber-400 block font-semibold uppercase"
+									>SPF (ms)</span
+								>
+								<span class="text-xl font-mono font-extrabold text-amber-300"
+									>{{ currentSpfMs }}</span
+								>
+							</div>
+							<div class="bg-wood-900/90 p-3 rounded-xl border border-wood-800">
+								<span class="text-[10px] text-amber-200 block font-semibold uppercase"
+									>SPF Rata-Rata</span
+								>
+								<span class="text-xl font-mono font-extrabold text-amber-200"
+									>{{ averageSpfMs }}</span
+								>
+							</div>
+							<div class="bg-wood-900/90 p-3 rounded-xl border border-wood-800">
+								<span class="text-[10px] text-emerald-400 block font-semibold uppercase"
+									>FPS Rata-Rata</span
+								>
+								<span class="text-xl font-mono font-extrabold text-emerald-300"
+									>{{ fpsStats.average }}</span
+								>
+							</div>
+							<div class="bg-wood-900/90 p-3 rounded-xl border border-wood-800">
+								<span class="text-[10px] text-rose-400 block font-semibold uppercase">FPS Min</span>
+								<span class="text-xl font-mono font-extrabold text-rose-300"
+									>{{ fpsStats.min }}</span
+								>
+							</div>
+							<div class="bg-wood-900/90 p-3 rounded-xl border border-wood-800">
+								<span class="text-[10px] text-wood-400 block font-semibold uppercase"
+									>Sesi Ke-</span
+								>
+								<span class="text-xl font-mono font-extrabold text-wood-200"
+									>#{{ navSessionCount }}</span
+								>
+							</div>
+							<div class="bg-wood-900/90 p-3 rounded-xl border border-wood-800">
+								<span class="text-[10px] text-sky-400 block font-semibold uppercase"
+									>Waktu Muat (ms)</span
+								>
+								<span class="text-xl font-mono font-extrabold text-sky-300"
+									>{{ loadMs === null ? '-' : loadMs.toFixed(0) }}</span
+								>
+							</div>
+							<div class="bg-wood-900/90 p-3 rounded-xl border border-wood-800">
+								<span class="text-[10px] text-sky-400 block font-semibold uppercase"
+									>Total Ukuran</span
+								>
+								<span class="text-xl font-mono font-extrabold text-sky-300"
+									>{{ fileSizeLabel }}</span
+								>
+							</div>
+							<div class="bg-wood-900/90 p-3 rounded-xl border border-wood-800">
+								<span class="text-[10px] text-sky-400 block font-semibold uppercase"
+									>Jumlah File</span
+								>
+								<span class="text-xl font-mono font-extrabold text-sky-300"
+									>{{ fileList.length || '-' }}</span
+								>
+							</div>
+							<div class="bg-wood-900/90 p-3 rounded-xl border border-wood-800">
+								<span class="text-[10px] text-wood-400 block font-semibold uppercase"
+									>Sampel FPS</span
+								>
+								<span class="text-xl font-mono font-extrabold text-wood-200"
+									>{{ fpsHistory.length }}</span
+								>
+							</div>
+						</div>
+
+						<details
+							class="bg-wood-900/50 border border-wood-800 rounded-lg text-[11px] text-wood-200"
+						>
+							<summary class="cursor-pointer px-3 py-2 font-semibold text-wood-300">
+								Rincian file yang diunduh ({{ fileList.length }})
+							</summary>
+							<div class="px-3 pb-3 font-mono space-y-1">
+								<div v-if="!fileList.length" class="text-wood-400">Belum ada data.</div>
+								<div
+									v-for="f in fileList"
+									:key="f.name"
+									class="flex justify-between gap-3 border-b border-wood-800/60 pb-1"
+								>
+									<span class="break-all">{{ f.name }}</span
+									><span class="shrink-0 text-sky-300">{{ formatBytes(f.size) }}</span>
+								</div>
+							</div>
+						</details>
+
+						<div
+							class="text-[11px] text-wood-400 bg-wood-900/50 p-2.5 rounded-lg border border-wood-800/80 leading-relaxed flex items-center justify-between"
+						>
+							<span
+								><i class="fa-solid fa-info-circle mr-1 text-wood-400"></i> Panel ini hanya untuk
+								menampilkan kinerja visualisasi 3D perangkat anda. Waktu muat dihitung sampai event
+								<code>downloadsfinished</code>. Total ukuran = semua file model yang diunduh (model
+								+ .bin + tekstur). Sampel FPS dimulai {{ warmupMs }} ms setelah interaksi.</span
+							>
+							<button
+								@click="resetFpsTracker"
+								class="text-[11px] text-wood-300 hover:text-white underline ml-3 shrink-0 font-semibold"
+							>
+								Reset Manual
+							</button>
+						</div>
+					</div>
+				</div>
+			</main>
+
+			<footer
+				class="bg-wood-950 text-wood-400 border-t border-wood-800 mt-10 text-center py-4 text-[11px]"
+			>
+				CraftWood Studio UMKM &middot; Halaman uji format 3D (Cloudflare Workers + R2)
+			</footer>
+		</div>
+
+		<script>
+			const { createApp } = Vue;
+
+			const app = createApp({
+				data() {
+					return {
+						dirs: { x3d: "models/", gltf: "models/gltf/", glb: "models/glb/" },
+						modelNo: 1,
+						format: "x3d",
+						formats: [
+							{ id: "x3d", label: "X3D" },
+							{ id: "gltf", label: "glTF" },
+							{ id: "glb", label: "GLB" },
+						],
+
+						isX3dReady: true,
+						showMetricsPanel: false,
+						loadError: "",
+						loadMs: null,
+						totalBytes: null,
+						fileList: [],
+						loadToken: 0,
+						stateXml: "", // state X3D dari extras glTF/GLB (v1.3)
+						loadStart: 0,
+						loadTimeoutMs: 60000, // v1.4: 20 dtk terlalu pendek untuk model berat
+
+						// METRIK FPS, SPF, & STATE NAVIGASI
+						fpsStats: { current: 0, average: 0, min: 0 },
+						isNavigating: false,
+						navSessionCount: 0,
+						fpsHistory: [],
+						lastInteractionTime: 0,
+						idleCheckTimer: null,
+						sessionStart: 0,
+						warmupMs: 300,
+					};
+				},
+
+				computed: {
+					modelUrl() {
+						return this.dirs[this.format] + this.modelNo + "." + this.format;
+					},
+					currentSpfMs() {
+						if (!this.fpsStats.current || this.fpsStats.current <= 0) return "0.0";
+						return (1000 / this.fpsStats.current).toFixed(1);
+					},
+					averageSpfMs() {
+						if (!this.fpsStats.average || this.fpsStats.average <= 0) return "0.0";
+						return (1000 / this.fpsStats.average).toFixed(1);
+					},
+					stateLabel() {
+						if (this.format === "x3d") return "state: dari berkas X3D";
+						if (!this.stateXml) return "state: tidak ada di berkas (extras kosong)";
+						const t = [
+							...new Set(
+								(
+									this.stateXml.match(
+										/<(Background|NavigationInfo|Viewpoint|PointLight|DirectionalLight|SpotLight)\b/g,
+									) || []
+								).map((x) => x.slice(1)),
+							),
+						];
+						return "state (extras): " + t.join(", ");
+					},
+					fileSizeLabel() {
+						return this.totalBytes === null ? "-" : this.formatBytes(this.totalBytes);
+					},
+				},
+
+				methods: {
+					switchFormat(fmt) {
+						this.format = fmt;
+						this.initX3D();
+					},
+
+					// Baca state X3D dari scenes[0].extras.x3d_state.xml (glTF/GLB). Tanpa cache dan GLB dibaca
+					// hanya bagian JSON-nya (aliran dibatalkan), supaya tidak memengaruhi cache atau ukuran unduhan model.
+					async fetchStateXml(url, fmt) {
+						try {
+							const r = await fetch(url, { cache: "no-store" });
+							if (!r.ok) return "";
+							let g;
+							if (fmt === "gltf") {
+								g = await r.json();
+							} else {
+								const rd = r.body.getReader();
+								let buf = new Uint8Array(0),
+									need = 20;
+								for (;;) {
+									if (buf.length >= need) {
+										if (need === 20) {
+											need = 20 + new DataView(buf.buffer, buf.byteOffset).getUint32(12, true);
+											continue;
+										}
+										break;
+									}
+									const { done, value } = await rd.read();
+									if (done) break;
+									const nb = new Uint8Array(buf.length + value.length);
+									nb.set(buf);
+									nb.set(value, buf.length);
+									buf = nb;
+								}
+								rd.cancel();
+								g = JSON.parse(new TextDecoder().decode(buf.slice(20, need)));
+							}
+							const e = g.scenes && g.scenes[g.scene || 0].extras;
+							return e && e.x3d_state ? e.x3d_state.xml : "";
+						} catch (err) {
+							return "";
+						}
+					},
+
+					errorText(fmt) {
+						if (fmt === "glb") {
+							return "Format GLB tidak dapat dimuat/ditampilkan oleh X3DOM pada konfigurasi ini. Periksa konsol browser untuk detail.";
+						}
+						if (fmt === "gltf") {
+							return "File glTF gagal ditampilkan. Pastikan library x3dom-full.js termuat dan file .bin/tekstur berada di folder yang sama. Periksa konsol browser untuk detail.";
+						}
+						return "File X3D gagal ditampilkan. Periksa path dan isi file.";
+					},
+
+					initX3D() {
+						this.resetFpsTracker();
+						this.loadError = "";
+						this.loadMs = null;
+						this.totalBytes = null;
+						this.fileList = [];
+						const token = ++this.loadToken;
+						const url = this.modelUrl;
+						const fmt = this.format;
+
+						this.isX3dReady = false;
+						this.waitForX3dom().then(async (ok) => {
+							if (token !== this.loadToken) return;
+							if (!ok) {
+								this.loadError =
+									"Library X3DOM (x3dom-full.js) gagal dimuat, jadi viewer tidak bisa jalan. Buka tab Network di DevTools dan cek apakah x3dom-full.js berstatus 404 atau diblokir.";
+								return;
+							}
+							// v1.3: state (Background, NavigationInfo, Viewpoint, lampu) dibaca dari extras glTF/GLB.
+							// Pengambilan ini sebelum loadStart, jadi tidak dihitung dalam waktu muat.
+							this.stateXml = fmt === "x3d" ? "" : await this.fetchStateXml(url, fmt);
+							if (token !== this.loadToken) return;
+							this.isX3dReady = false;
+							this.$nextTick(() => {
+								this.isX3dReady = true;
+								this.$nextTick(() => {
+									const sc = document.querySelector("#x3dElement scene");
+									if (this.stateXml && sc) sc.insertAdjacentHTML("afterbegin", this.stateXml);
+									if (performance.clearResourceTimings) performance.clearResourceTimings();
+									this.loadStart = performance.now();
+									this.bindFpsTracker(token, fmt);
+									window.x3dom.reload();
+								});
+							});
+						});
+
+						this.checkFile(url, token);
+					},
+
+					// Tunggu library X3DOM tersedia dan halaman selesai dimuat (maks. ~15 detik termasuk waktu fallback lokal)
+					waitForX3dom() {
+						return new Promise((resolve) => {
+							let tries = 0;
+							const tick = () => {
+								if (window.x3dom && document.readyState === "complete") return resolve(true);
+								if (++tries > 150 && !window.x3dom) return resolve(false);
+								setTimeout(tick, 100);
+							};
+							tick();
+						});
+					},
+
+					formatBytes(b) {
+						return b >= 1048576 ? (b / 1048576).toFixed(2) + " MB" : (b / 1024).toFixed(1) + " KB";
+					},
+
+					// Cek file ada atau tidak (HEAD: isi file tidak diunduh, jadi tidak ikut terhitung ukuran)
+					async checkFile(url, token) {
+						try {
+							const res = await fetch(url, { method: "HEAD" });
+							if (token === this.loadToken && res.status === 404) {
+								this.loadError = "File tidak ditemukan: " + url + " (HTTP 404)";
+							}
+						} catch (e) {
+							if (token === this.loadToken)
+								this.loadError = "Gagal mengakses " + url + ": " + e.message;
+						}
+					},
+
+					// Jumlahkan semua file model yang benar-benar diunduh (model + .bin/.bin+N + tekstur) lewat Resource Timing
+					collectResources(token) {
+						if (token !== this.loadToken) return;
+						const base = location.href.replace(/[^/]*$/, "");
+						const files = {};
+						performance.getEntriesByType("resource").forEach((e) => {
+							if (e.initiatorType === "fetch") return; // permintaan cek file milik halaman ini
+							if (
+								!/\.(x3d|gltf|glb|bin(?:\+\d+|%2B\d+)?|jpe?g|png|webp|ktx2?)(\?|#|$)/i.test(e.name)
+							)
+								return;
+							const size = e.encodedBodySize || e.decodedBodySize || 0;
+							const name = decodeURI(e.name.startsWith(base) ? e.name.slice(base.length) : e.name);
+							files[name] = Math.max(files[name] || 0, size);
+						});
+						const list = Object.keys(files)
+							.map((n) => ({ name: n, size: files[n] }))
+							.sort((a, b) => b.size - a.size);
+						this.fileList = list;
+						this.totalBytes = list.length ? list.reduce((sum, f) => sum + f.size, 0) : null;
+					},
+
+					// Untuk glTF/GLB: cek apakah ada geometri yang benar-benar tampil.
+					// v1.4: diulang 3x (jeda 2 dtk) agar tidak salah menandai error saat geometri belum selesai dibangun.
+					verifyRendered(runtime, token, fmt, attempt = 0) {
+						if (token !== this.loadToken || this.loadError) return;
+						let empty = false;
+						try {
+							if (typeof runtime.getSceneBBox !== "function") return;
+							const b = runtime.getSceneBBox();
+							const d = b.max.subtract(b.min).length();
+							empty = !isFinite(d) || d <= 0;
+						} catch (e) {
+							return;
+						}
+						if (!empty) return;
+						if (attempt < 2)
+							setTimeout(() => this.verifyRendered(runtime, token, fmt, attempt + 1), 2000);
+						else this.loadError = this.errorText(fmt);
+					},
+
+					resetFpsTracker() {
+						this.fpsHistory = [];
+						this.fpsStats = { current: 0, average: 0, min: 0 };
+						this.isNavigating = false;
+						this.navSessionCount = 0;
+						this.lastInteractionTime = 0;
+						if (this.idleCheckTimer) clearInterval(this.idleCheckTimer);
+					},
+
+					bindFpsTracker(token, fmt) {
+						const x3dElem = document.getElementById("x3dElement");
+						if (!x3dElem) return;
+
+						const recordInteraction = () => {
+							this.lastInteractionTime = Date.now();
+							if (!this.isNavigating) {
+								this.isNavigating = true;
+								this.navSessionCount++;
+								this.fpsHistory = [];
+								this.sessionStart = Date.now();
+							}
+						};
+
+						x3dElem.addEventListener("mousedown", recordInteraction);
+						x3dElem.addEventListener("mousemove", (e) => {
+							if (e.buttons > 0) recordInteraction();
+						});
+						x3dElem.addEventListener("wheel", recordInteraction);
+						x3dElem.addEventListener("touchstart", recordInteraction);
+						x3dElem.addEventListener("touchmove", recordInteraction);
+
+						// Error dari node inline (bila X3DOM mengirim event error)
+						const inl = x3dElem.querySelector("inline");
+						if (inl) {
+							inl.addEventListener("error", () => {
+								if (token === this.loadToken && !this.loadError)
+									this.loadError = this.errorText(fmt);
+							});
+						}
+
+						x3dElem.addEventListener("downloadsfinished", () => {
+							if (token !== this.loadToken) return;
+							this.loadMs = performance.now() - this.loadStart;
+							setTimeout(() => this.collectResources(token), 300);
+							setTimeout(() => this.collectResources(token), 2500);
+
+							const runtime = x3dElem.runtime;
+							if (!runtime) return;
+
+							runtime.enterFrame = () => {
+								if (this.isNavigating && Date.now() - this.sessionStart >= this.warmupMs) {
+									const currentFps = parseFloat(runtime.getFPS().toFixed(1));
+									if (currentFps > 0) {
+										this.fpsHistory.push(currentFps);
+										this.fpsStats.current = currentFps;
+										const sum = this.fpsHistory.reduce((acc, val) => acc + val, 0);
+										this.fpsStats.average = (sum / this.fpsHistory.length).toFixed(1);
+										this.fpsStats.min = Math.min(...this.fpsHistory).toFixed(1);
+									}
+								}
+							};
+
+							if (fmt !== "x3d") {
+								setTimeout(() => this.verifyRendered(runtime, token, fmt), 500);
+							}
+						});
+
+						// Timeout: model tidak kunjung selesai dimuat
+						setTimeout(() => {
+							if (token === this.loadToken && this.loadMs === null && !this.loadError) {
+								this.loadError =
+									"Waktu pemuatan habis (" +
+									this.loadTimeoutMs / 1000 +
+									" detik). " +
+									this.errorText(fmt);
+							}
+						}, this.loadTimeoutMs);
+
+						if (this.idleCheckTimer) clearInterval(this.idleCheckTimer);
+						this.idleCheckTimer = setInterval(() => {
+							if (this.isNavigating && Date.now() - this.lastInteractionTime > 1000) {
+								this.isNavigating = false;
+							}
+						}, 300);
+					},
+				},
+
+				mounted() {
+					// v1.4: ?model=11&format=glb&metrics=1 (memudahkan pengujian berulang)
+					const q = new URLSearchParams(location.search);
+					if (q.get("model") && +q.get("model") >= 1) this.modelNo = +q.get("model");
+					if (this.formats.some((f) => f.id === q.get("format"))) this.format = q.get("format");
+					if (q.get("metrics") === "1") this.showMetricsPanel = true;
+					this.initX3D();
+				},
+			});
+			// Tag X3D bukan komponen Vue: hilangkan ratusan peringatan "Failed to resolve component"
+			app.config.compilerOptions.isCustomElement = (tag) =>
+				["x3d", "scene", "inline"].includes(tag);
+			app.mount("#app");
+		</script>
+	</body>
+</html>
