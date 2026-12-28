@@ -17,55 +17,9 @@
 			href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
 		/>
 
-		<!-- X3DOM versi "full" (utama: www.x3dom.org; fallback otomatis ke vendor/x3dom/ v1.8.3 lokal jika error/timeout >5 dtk) -->
-		<link
-			id="x3dom-css"
-			rel="stylesheet"
-			type="text/css"
-			href="https://www.x3dom.org/release/x3dom.css"
-			onerror="
-				this.onerror = null;
-				this.href = 'vendor/x3dom/x3dom.css';
-			"
-		/>
-		<script>
-			(function () {
-				var done = false;
-				var primary = document.createElement("script");
-				function fallbackToLocal() {
-					if (done || window.x3dom) return;
-					done = true;
-					primary.onload = null;
-					primary.onerror = null;
-					if (primary.parentNode) primary.parentNode.removeChild(primary);
-					var css = document.getElementById("x3dom-css");
-					if (
-						css &&
-						css.getAttribute("href") &&
-						css.getAttribute("href").indexOf("x3dom.org") !== -1
-					) {
-						css.setAttribute("href", "vendor/x3dom/x3dom.css");
-					}
-					var localScript = document.createElement("script");
-					localScript.type = "text/javascript";
-					localScript.src = "vendor/x3dom/x3dom-full.js";
-					document.head.appendChild(localScript);
-				}
-				var timer = setTimeout(fallbackToLocal, 5000);
-				primary.type = "text/javascript";
-				primary.src = "https://www.x3dom.org/release/x3dom-full.js";
-				primary.async = true;
-				primary.onload = function () {
-					done = true;
-					clearTimeout(timer);
-				};
-				primary.onerror = function () {
-					clearTimeout(timer);
-					fallbackToLocal();
-				};
-				document.head.appendChild(primary);
-			})();
-		</script>
+		<!-- X3DOM versi "full" v1.8.3 lokal (same-origin, terkunci untuk konsistensi pengukuran) -->
+		<script type="text/javascript" src="vendor/x3dom/x3dom-full.js"></script>
+		<link rel="stylesheet" type="text/css" href="vendor/x3dom/x3dom.css" />
 
 		<!-- Google Fonts -->
 		<link
