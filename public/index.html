@@ -435,13 +435,14 @@
 							{ id: "glb", label: "GLB" },
 						],
 
-						isX3dReady: true,
+						isX3dReady: false,
 						showMetricsPanel: false,
 						loadError: "",
 						loadMs: null,
 						totalBytes: null,
 						fileList: [],
 						loadToken: 0,
+						resourceObserver: null,
 						stateXml: "", // state X3D dari extras glTF/GLB (v1.3)
 						loadStart: 0,
 						loadTimeoutMs: 60000, // v1.4: 20 dtk terlalu pendek untuk model berat
@@ -495,35 +496,31 @@
 						this.initX3D();
 					},
 
-					// Baca state X3D dari scenes[0].extras.x3d_state.xml (glTF/GLB). Tanpa cache dan GLB dibaca
-					// hanya bagian JSON-nya (aliran dibatalkan), supaya tidak memengaruhi cache atau ukuran unduhan model.
+					// Baca state X3D dari scenes[0].extras.x3d_state.xml (glTF/GLB).
+					// Untuk GLB pakai HTTP Range agar hanya mengunduh header JSON (<=64 KB), bukan seluruh file.
 					async fetchStateXml(url, fmt) {
 						try {
-							const r = await fetch(url, { cache: "no-store" });
+							const opts =
+								fmt === "glb"
+									? { cache: "no-store", headers: { Range: "bytes=0-65535" } }
+									: { cache: "no-store" };
+							let r = await fetch(url, opts);
 							if (!r.ok) return "";
 							let g;
 							if (fmt === "gltf") {
 								g = await r.json();
 							} else {
-								const rd = r.body.getReader();
-								let buf = new Uint8Array(0),
-									need = 20;
-								for (;;) {
-									if (buf.length >= need) {
-										if (need === 20) {
-											need = 20 + new DataView(buf.buffer, buf.byteOffset).getUint32(12, true);
-											continue;
-										}
-										break;
-									}
-									const { done, value } = await rd.read();
-									if (done) break;
-									const nb = new Uint8Array(buf.length + value.length);
-									nb.set(buf);
-									nb.set(value, buf.length);
-									buf = nb;
+								let buf = new Uint8Array(await r.arrayBuffer());
+								if (buf.length < 20) return "";
+								const need = 20 + new DataView(buf.buffer, buf.byteOffset).getUint32(12, true);
+								if (buf.length < need) {
+									r = await fetch(url, {
+										cache: "no-store",
+										headers: { Range: `bytes=0-${need - 1}` },
+									});
+									if (!r.ok) return "";
+									buf = new Uint8Array(await r.arrayBuffer());
 								}
-								rd.cancel();
 								g = JSON.parse(new TextDecoder().decode(buf.slice(20, need)));
 							}
 							const e = g.scenes && g.scenes[g.scene || 0].extras;
@@ -571,7 +568,20 @@
 								this.$nextTick(() => {
 									const sc = document.querySelector("#x3dElement scene");
 									if (this.stateXml && sc) sc.insertAdjacentHTML("afterbegin", this.stateXml);
+									if (this.resourceObserver) {
+										this.resourceObserver.disconnect();
+										this.resourceObserver = null;
+									}
 									if (performance.clearResourceTimings) performance.clearResourceTimings();
+									// Tangkap file .bin/tekstur yang selesai belakangan setelah downloadsfinished
+									if (typeof PerformanceObserver === "function") {
+										try {
+											this.resourceObserver = new PerformanceObserver(() =>
+												this.collectResources(token),
+											);
+											this.resourceObserver.observe({ type: "resource", buffered: true });
+										} catch (e) {}
+									}
 									this.loadStart = performance.now();
 									this.bindFpsTracker(token, fmt);
 									window.x3dom.reload();
